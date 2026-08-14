@@ -1,0 +1,1663 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PrintDash Pro — Usaha Percetakan</title>
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <!-- html2canvas + jsPDF untuk PDF -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <!-- SheetJS untuk Excel -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        /* ===== RESET & VARIABLES ===== */
+        * { margin:0; padding:0; box-sizing:border-box; font-family:'Segoe UI',system-ui,sans-serif; }
+        :root {
+            --bg-primary:#0b0d15; --bg-secondary:#131722; --bg-card:#1a1f2e; --bg-card-hover:#222a3d;
+            --bg-input:#0f1320; --border-color:#2a3349; --text-primary:#e8edf5; --text-secondary:#a0b0c8;
+            --text-muted:#5e6f8a; --accent:#6c8cff; --accent-glow:rgba(108,140,255,0.25);
+            --success:#4ade80; --warning:#facc15; --danger:#f87171;
+            --shadow:0 12px 48px rgba(0,0,0,0.6); --radius:18px; --radius-sm:10px;
+            --transition:0.3s cubic-bezier(0.25,0.46,0.45,0.94);
+        }
+        body { background:var(--bg-primary); color:var(--text-primary); min-height:100vh; display:flex; align-items:center; justify-content:center; transition:background 0.3s; }
+        /* ===== LOGIN ===== */
+        #loginPage { display:flex; align-items:center; justify-content:center; width:100%; height:100vh; background:radial-gradient(ellipse at center,rgba(108,140,255,0.08) 0%,transparent 70%); }
+        #loginPage .login-box { background:var(--bg-card); border:1px solid var(--border-color); border-radius:var(--radius); padding:40px 36px; width:100%; max-width:400px; box-shadow:var(--shadow); animation:fadeSlide 0.6s ease; }
+        #loginPage .login-box h1 { font-size:28px; font-weight:700; text-align:center; margin-bottom:6px; background:linear-gradient(135deg,#fff 30%,var(--accent)); -webkit-background-clip:text; -webkit-text-fill-color:transparent; }
+        #loginPage .login-box p { text-align:center; color:var(--text-secondary); margin-bottom:28px; }
+        #loginPage .login-box .form-group { margin-bottom:18px; }
+        #loginPage .login-box .form-group label { display:block; font-size:13px; font-weight:600; color:var(--text-secondary); margin-bottom:6px; text-transform:uppercase; letter-spacing:0.3px; }
+        #loginPage .login-box .form-group input { width:100%; padding:12px 16px; background:var(--bg-input); border:1px solid var(--border-color); border-radius:var(--radius-sm); color:var(--text-primary); font-size:15px; outline:none; transition:var(--transition); }
+        #loginPage .login-box .form-group input:focus { border-color:var(--accent); box-shadow:0 0 0 4px var(--accent-glow); }
+        #loginPage .login-box .btn { width:100%; padding:12px; background:var(--accent); border:none; border-radius:var(--radius-sm); color:#fff; font-weight:700; font-size:16px; cursor:pointer; transition:var(--transition); box-shadow:0 0 30px var(--accent-glow); }
+        #loginPage .login-box .btn:hover { transform:translateY(-2px); filter:brightness(1.1); }
+        #loginPage .login-box .error-msg { color:var(--danger); font-size:14px; margin-top:12px; text-align:center; display:none; }
+        /* ===== APP ===== */
+        #app { display:none; width:100%; height:100vh; overflow:hidden; }
+        body.logged-in #loginPage { display:none !important; }
+        body.logged-in #app { display:flex !important; }
+        /* ===== SIDEBAR ===== */
+        .sidebar { width:76px; background:var(--bg-secondary); border-right:1px solid var(--border-color); display:flex; flex-direction:column; align-items:center; padding:22px 0 20px; flex-shrink:0; transition:width 0.3s ease; overflow:hidden; position:relative; z-index:100; }
+        .sidebar:hover { width:210px; }
+        .sidebar .logo { font-size:26px; font-weight:800; color:var(--accent); display:flex; align-items:center; gap:8px; padding:0 12px; margin-bottom:30px; white-space:nowrap; letter-spacing:-0.5px; }
+        .sidebar .logo i { font-size:30px; filter:drop-shadow(0 0 12px var(--accent-glow)); }
+        .sidebar .logo span { opacity:0; transition:opacity 0.3s ease; font-size:18px; }
+        .sidebar:hover .logo span { opacity:1; }
+        .sidebar .nav { display:flex; flex-direction:column; gap:6px; width:100%; padding:0 8px; flex:1; }
+        .sidebar .nav a { display:flex; align-items:center; gap:14px; padding:12px 16px; border-radius:var(--radius-sm); color:var(--text-secondary); text-decoration:none; transition:var(--transition); white-space:nowrap; font-weight:500; font-size:14px; cursor:pointer; }
+        .sidebar .nav a i { font-size:20px; width:24px; text-align:center; flex-shrink:0; }
+        .sidebar .nav a span { opacity:0; transition:opacity 0.3s ease; }
+        .sidebar:hover .nav a span { opacity:1; }
+        .sidebar .nav a:hover { background:var(--bg-card); color:var(--text-primary); transform:translateX(4px); }
+        .sidebar .nav a.active { background:var(--accent); color:#fff; box-shadow:0 0 30px var(--accent-glow); }
+        .sidebar .nav a.active i { color:#fff; }
+        .sidebar .bottom-nav { margin-top:auto; padding:12px 8px 0; border-top:1px solid var(--border-color); width:100%; display:flex; flex-direction:column; gap:4px; }
+        .sidebar .bottom-nav a { display:flex; align-items:center; justify-content:center; gap:10px; padding:10px 12px; border-radius:var(--radius-sm); color:var(--text-secondary); text-decoration:none; transition:var(--transition); font-size:14px; cursor:pointer; }
+        .sidebar .bottom-nav a:hover { background:var(--bg-card); color:var(--text-primary); }
+        /* ===== MAIN ===== */
+        .main { flex:1; padding:24px 32px 32px 32px; overflow-y:auto; height:100vh; background:radial-gradient(ellipse at 10% 20%,rgba(108,140,255,0.04) 0%,transparent 60%), radial-gradient(ellipse at 90% 80%,rgba(167,139,250,0.04) 0%,transparent 60%), var(--bg-primary); position:relative; }
+        .main::before { content:''; position:fixed; top:-20%; right:-10%; width:500px; height:500px; background:radial-gradient(circle,rgba(108,140,255,0.04) 0%,transparent 70%); border-radius:50%; pointer-events:none; z-index:0; animation:floatOrb 18s ease-in-out infinite alternate; }
+        .main::after { content:''; position:fixed; bottom:-20%; left:-10%; width:600px; height:600px; background:radial-gradient(circle,rgba(167,139,250,0.04) 0%,transparent 70%); border-radius:50%; pointer-events:none; z-index:0; animation:floatOrb 22s ease-in-out infinite alternate-reverse; }
+        @keyframes floatOrb { 0%{transform:translate(0,0) scale(1);} 100%{transform:translate(60px,-40px) scale(1.2);} }
+        .content-wrapper { position:relative; z-index:1; }
+        /* ===== PAGE SECTIONS ===== */
+        .page-section { display:none; animation:fadeSlide 0.5s ease forwards; }
+        .page-section.active { display:block; }
+        @keyframes fadeSlide { 0%{opacity:0; transform:translateY(18px);} 100%{opacity:1; transform:translateY(0);} }
+        .section-header { margin-bottom:28px; }
+        .section-header h1 { font-size:26px; font-weight:700; letter-spacing:-0.5px; display:flex; align-items:center; gap:12px; }
+        .section-header h1 i { color:var(--accent); font-size:28px; }
+        .section-header p { color:var(--text-secondary); margin-top:4px; font-size:15px; }
+        /* ===== CARDS ===== */
+        .card { background:var(--bg-card); border-radius:var(--radius); padding:24px; border:1px solid var(--border-color); box-shadow:0 0 40px rgba(0,0,0,0.2); transition:var(--transition); backdrop-filter:blur(4px); position:relative; overflow:hidden; }
+        .card:hover { transform:translateY(-4px) scale(1.01); border-color:var(--accent); box-shadow:var(--shadow),0 0 60px var(--accent-glow); }
+        .card::after { content:''; position:absolute; top:0; left:0; right:0; height:2px; background:linear-gradient(90deg,transparent,var(--accent),transparent); opacity:0; transition:opacity 0.5s ease; }
+        .card:hover::after { opacity:1; }
+        /* ===== GRID ===== */
+        .grid-2 { display:grid; grid-template-columns:1fr 1fr; gap:24px; }
+        .grid-3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:24px; }
+        .grid-4 { display:grid; grid-template-columns:1fr 1fr 1fr 1fr; gap:24px; }
+        .grid-2-1 { display:grid; grid-template-columns:2fr 1fr; gap:24px; }
+        .grid-1-2 { display:grid; grid-template-columns:1fr 2fr; gap:24px; }
+        /* ===== WIDGETS ===== */
+        .widget-clock .time { font-size:46px; font-weight:700; background:linear-gradient(135deg,#fff 30%,var(--accent)); -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text; }
+        .widget-clock .date { color:var(--text-secondary); font-size:16px; }
+        .widget-weather { display:flex; align-items:center; gap:16px; }
+        .widget-weather .icon { font-size:42px; color:var(--warning); filter:drop-shadow(0 0 16px rgba(250,204,21,0.25)); }
+        .widget-weather .info .temp { font-size:28px; font-weight:700; }
+        .widget-weather .info .desc { color:var(--text-secondary); font-size:14px; }
+        .widget-location { display:flex; align-items:center; gap:10px; color:var(--text-secondary); font-size:14px; }
+        .widget-location i { color:var(--accent); font-size:18px; }
+        .stat-card { padding:20px 22px; display:flex; align-items:center; gap:16px; }
+        .stat-card .icon-box { width:52px; height:52px; border-radius:14px; display:flex; align-items:center; justify-content:center; font-size:24px; flex-shrink:0; }
+        .stat-card .icon-box.blue { background:rgba(108,140,255,0.15); color:var(--accent); }
+        .stat-card .icon-box.green { background:rgba(74,222,128,0.15); color:var(--success); }
+        .stat-card .icon-box.purple { background:rgba(167,139,250,0.15); color:#a78bfa; }
+        .stat-card .icon-box.orange { background:rgba(250,204,21,0.15); color:var(--warning); }
+        .stat-card .info .label { color:var(--text-secondary); font-size:13px; font-weight:500; text-transform:uppercase; letter-spacing:0.3px; }
+        .stat-card .info .value { font-size:26px; font-weight:700; letter-spacing:-0.3px; }
+        .chart-container { position:relative; height:220px; margin-top:8px; }
+        /* ===== FORM ===== */
+        .form-group { margin-bottom:18px; }
+        .form-group label { display:block; font-size:13px; font-weight:600; color:var(--text-secondary); margin-bottom:6px; letter-spacing:0.3px; text-transform:uppercase; }
+        .form-group input,.form-group select,.form-group textarea { width:100%; padding:12px 16px; background:var(--bg-input); border:1px solid var(--border-color); border-radius:var(--radius-sm); color:var(--text-primary); font-size:15px; transition:var(--transition); outline:none; }
+        .form-group input:focus,.form-group select:focus,.form-group textarea:focus { border-color:var(--accent); box-shadow:0 0 0 4px var(--accent-glow); }
+        .form-group input::placeholder { color:var(--text-muted); }
+        .form-group .input-hint { font-size:12px; color:var(--text-muted); margin-top:4px; }
+        /* ===== BUTTONS ===== */
+        .btn { padding:11px 28px; border:none; border-radius:var(--radius-sm); font-weight:600; font-size:14px; cursor:pointer; transition:var(--transition); display:inline-flex; align-items:center; gap:8px; background:var(--bg-card); color:var(--text-primary); border:1px solid var(--border-color); text-decoration:none; }
+        .btn-primary { background:var(--accent); color:#fff; border-color:var(--accent); box-shadow:0 0 30px var(--accent-glow); }
+        .btn-primary:hover { transform:translateY(-2px); box-shadow:0 0 50px var(--accent-glow); filter:brightness(1.1); }
+        .btn-success { background:var(--success); color:#0b0d15; border-color:var(--success); }
+        .btn-success:hover { transform:translateY(-2px); filter:brightness(1.1); }
+        .btn-danger { background:var(--danger); color:#fff; border-color:var(--danger); }
+        .btn-danger:hover { transform:translateY(-2px); filter:brightness(1.1); }
+        .btn-outline { background:transparent; border-color:var(--border-color); }
+        .btn-outline:hover { background:var(--bg-card); border-color:var(--accent); }
+        .btn-sm { padding:6px 14px; font-size:12px; }
+        .btn-block { width:100%; justify-content:center; }
+        /* ===== TABLES ===== */
+        .table-wrap { overflow-x:auto; }
+        .table-wrap table { width:100%; border-collapse:collapse; font-size:14px; }
+        .table-wrap table th { text-align:left; padding:12px 12px; color:var(--text-secondary); border-bottom:1px solid var(--border-color); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:0.3px; }
+        .table-wrap table td { padding:12px 12px; border-bottom:1px solid var(--border-color); color:var(--text-primary); }
+        .table-wrap table tr:hover td { background:var(--bg-card-hover); }
+        .table-wrap .actions { display:flex; gap:6px; flex-wrap:wrap; }
+        /* ===== INVOICE PREVIEW ===== */
+        .invoice-preview { background:var(--bg-input); border-radius:var(--radius); padding:28px; border:1px solid var(--border-color); min-height:300px; }
+        .invoice-preview .inv-header { display:flex; justify-content:space-between; border-bottom:2px solid var(--border-color); padding-bottom:16px; margin-bottom:16px; }
+        .invoice-preview .inv-header .title { font-size:22px; font-weight:700; color:var(--accent); }
+        .invoice-preview .inv-header .inv-number { color:var(--text-secondary); font-size:14px; }
+        .invoice-preview .inv-customer { display:flex; justify-content:space-between; margin-bottom:16px; font-size:14px; }
+        .invoice-preview .inv-customer .label { color:var(--text-muted); }
+        .invoice-preview table { width:100%; border-collapse:collapse; font-size:14px; }
+        .invoice-preview table th { text-align:left; padding:10px 8px; color:var(--text-secondary); border-bottom:1px solid var(--border-color); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:0.3px; }
+        .invoice-preview table td { padding:10px 8px; border-bottom:1px solid var(--border-color); }
+        .invoice-preview table .total-row td { font-weight:700; font-size:16px; padding-top:14px; border-bottom:none; }
+        /* ===== STOCK BADGE ===== */
+        .stock-badge { padding:3px 12px; border-radius:30px; font-size:12px; font-weight:600; }
+        .stock-badge.available { background:rgba(74,222,128,0.15); color:var(--success); }
+        .stock-badge.low { background:rgba(250,204,21,0.15); color:var(--warning); }
+        .stock-badge.empty { background:rgba(248,113,113,0.15); color:var(--danger); }
+        /* ===== SETTINGS ===== */
+        .settings-group { margin-bottom:28px; }
+        .settings-group h3 { font-size:16px; font-weight:600; margin-bottom:14px; color:var(--text-primary); display:flex; align-items:center; gap:10px; }
+        .settings-group h3 i { color:var(--accent); }
+        .settings-row { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+        /* ===== WHATSAPP PREVIEW ===== */
+        .wa-preview { background:var(--bg-input); border-radius:var(--radius); padding:20px; border:1px solid var(--border-color); min-height:120px; font-size:15px; line-height:1.8; white-space:pre-wrap; }
+        /* ===== TOAST ===== */
+        .toast-container { position:fixed; bottom:30px; right:30px; z-index:999; display:flex; flex-direction:column; gap:10px; }
+        .toast { padding:14px 24px; background:var(--bg-card); border:1px solid var(--border-color); border-radius:var(--radius-sm); box-shadow:var(--shadow); backdrop-filter:blur(12px); color:var(--text-primary); font-size:14px; animation:slideUp 0.4s ease forwards; display:flex; align-items:center; gap:12px; border-left:4px solid var(--accent); min-width:220px; }
+        .toast.success { border-left-color:var(--success); }
+        .toast.error { border-left-color:var(--danger); }
+        @keyframes slideUp { 0%{opacity:0; transform:translateY(30px) scale(0.95);} 100%{opacity:1; transform:translateY(0) scale(1);} }
+        /* ===== SEARCH ===== */
+        .search-box { display:flex; gap:12px; align-items:center; margin-bottom:16px; }
+        .search-box input { flex:1; padding:10px 16px; background:var(--bg-input); border:1px solid var(--border-color); border-radius:var(--radius-sm); color:var(--text-primary); font-size:14px; outline:none; transition:var(--transition); }
+        .search-box input:focus { border-color:var(--accent); box-shadow:0 0 0 4px var(--accent-glow); }
+        /* ===== RESPONSIVE ===== */
+        @media (max-width:1200px) { .grid-4 { grid-template-columns:1fr 1fr; } .grid-2-1,.grid-1-2 { grid-template-columns:1fr; } }
+        @media (max-width:992px) { .grid-3 { grid-template-columns:1fr 1fr; } .grid-2 { grid-template-columns:1fr; } .settings-row { grid-template-columns:1fr; } }
+        @media (max-width:768px) { .sidebar { width:60px; } .sidebar:hover { width:60px; } .sidebar .logo span,.sidebar .nav a span,.sidebar .nav a .badge { display:none; } .sidebar .nav a { justify-content:center; padding:12px; } .sidebar .nav a i { font-size:20px; margin:0; } .main { padding:16px; } .grid-4 { grid-template-columns:1fr 1fr; } .grid-3 { grid-template-columns:1fr; } .widget-clock .time { font-size:32px; } .stat-card .info .value { font-size:20px; } .section-header h1 { font-size:20px; } }
+        @media (max-width:480px) { .grid-4 { grid-template-columns:1fr; } .sidebar { width:52px; } .main { padding:12px; } .card { padding:16px; } }
+        .flex { display:flex; }
+        .flex-between { display:flex; justify-content:space-between; align-items:center; }
+        .gap-8 { gap:8px; }
+        .gap-12 { gap:12px; }
+        .gap-16 { gap:16px; }
+        .mt-12 { margin-top:12px; }
+        .mt-20 { margin-top:20px; }
+        .mb-12 { margin-bottom:12px; }
+        .mb-20 { margin-bottom:20px; }
+        .w-full { width:100%; }
+        .text-center { text-align:center; }
+        .text-muted { color:var(--text-muted); }
+        .text-accent { color:var(--accent); }
+        .text-success { color:var(--success); }
+        .text-danger { color:var(--danger); }
+        .text-warning { color:var(--warning); }
+        .invoice-item-row { display:grid; grid-template-columns:2fr 1fr 1fr 0.5fr; gap:10px; align-items:end; margin-bottom:10px; }
+        .invoice-item-row .form-group { margin-bottom:0; }
+        ::-webkit-scrollbar { width:5px; height:5px; }
+        ::-webkit-scrollbar-track { background:var(--bg-secondary); }
+        ::-webkit-scrollbar-thumb { background:var(--accent); border-radius:20px; }
+    </style>
+</head>
+<body>
+
+    <!-- ===== LOGIN ===== -->
+    <div id="loginPage">
+        <div class="login-box">
+            <h1><i class="fas fa-print" style="color:var(--accent);-webkit-text-fill-color:var(--accent);"></i> PrintDash</h1>
+            <p>Masuk ke dashboard usaha Anda</p>
+            <div class="form-group"><label>Username</label><input type="text" id="loginUsername" value="admin" placeholder="admin"></div>
+            <div class="form-group"><label>Password</label><input type="password" id="loginPassword" value="admin" placeholder="••••••"></div>
+            <button class="btn" id="loginBtn"><i class="fas fa-sign-in-alt"></i> Masuk</button>
+            <div class="error-msg" id="loginError">Username atau password salah</div>
+            <div style="margin-top:16px;text-align:center;font-size:13px;color:var(--text-muted);">Default: admin / admin</div>
+        </div>
+    </div>
+
+    <!-- ===== APP ===== -->
+    <div id="app">
+        <!-- SIDEBAR -->
+        <aside class="sidebar">
+            <div class="logo"><i class="fas fa-print"></i><span>PrintDash</span></div>
+            <nav class="nav" id="mainNav">
+                <a href="#" class="active" data-page="dashboard"><i class="fas fa-th-large"></i><span>Dashboard</span></a>
+                <a href="#" data-page="hpp"><i class="fas fa-calculator"></i><span>HPP</span></a>
+                <a href="#" data-page="invoice"><i class="fas fa-file-invoice"></i><span>Invoice</span></a>
+                <a href="#" data-page="whatsapp"><i class="fab fa-whatsapp"></i><span>WhatsApp</span></a>
+                <a href="#" data-page="customers"><i class="fas fa-users"></i><span>Customer</span></a>
+                <a href="#" data-page="stock"><i class="fas fa-boxes"></i><span>Stok</span></a>
+                <a href="#" data-page="reports"><i class="fas fa-chart-pie"></i><span>Laporan</span></a>
+                <a href="#" data-page="settings"><i class="fas fa-cog"></i><span>Pengaturan</span></a>
+            </nav>
+            <div class="bottom-nav">
+                <a href="#" id="toggleTheme"><i class="fas fa-moon"></i><span>Tema</span></a>
+                <a href="#" id="logoutBtn"><i class="fas fa-sign-out-alt"></i><span>Logout</span></a>
+            </div>
+        </aside>
+
+        <!-- MAIN CONTENT -->
+        <div class="main">
+            <div class="content-wrapper">
+
+                <!-- ===== DASHBOARD ===== -->
+                <section class="page-section active" id="page-dashboard">
+                    <div class="section-header">
+                        <h1><i class="fas fa-th-large"></i> Dashboard</h1>
+                        <p>Ringkasan bisnis percetakan Anda secara real-time</p>
+                    </div>
+                    <div class="grid-4 mb-20">
+                        <div class="card"><div class="widget-clock"><div class="time" id="clockTime">--:--:--</div><div class="date" id="clockDate">---, -- --- ----</div></div></div>
+                        <div class="card"><div class="widget-weather"><div class="icon"><i class="fas fa-cloud-sun"></i></div><div class="info"><div class="temp" id="weatherTemp">--°C</div><div class="desc" id="weatherDesc">Memuat cuaca...</div></div></div></div>
+                        <div class="card"><div class="widget-location"><i class="fas fa-map-pin"></i><span id="locationText">Menentukan lokasi...</span></div><div style="margin-top:8px;font-size:13px;color:var(--text-muted);"><i class="fas fa-store"></i> <span id="businessNameDisplay">Toko Percetakan</span></div></div>
+                        <div class="card" style="background:linear-gradient(135deg,var(--bg-card),rgba(108,140,255,0.05));"><div style="display:flex;align-items:center;gap:12px;"><i class="fas fa-rocket" style="font-size:28px;color:var(--accent);"></i><div><div style="font-size:13px;color:var(--text-secondary);">Status Usaha</div><div style="font-weight:700;color:var(--success);"><i class="fas fa-circle" style="font-size:10px;"></i> Aktif</div></div></div></div>
+                    </div>
+                    <div class="grid-4 mb-20">
+                        <div class="card stat-card"><div class="icon-box blue"><i class="fas fa-dollar-sign"></i></div><div class="info"><div class="label">Pendapatan Bulan Ini</div><div class="value" id="statRevenue">Rp 0</div></div></div>
+                        <div class="card stat-card"><div class="icon-box green"><i class="fas fa-shopping-cart"></i></div><div class="info"><div class="label">Total Pesanan</div><div class="value" id="statOrders">0</div></div></div>
+                        <div class="card stat-card"><div class="icon-box purple"><i class="fas fa-users"></i></div><div class="info"><div class="label">Pelanggan</div><div class="value" id="statCustomers">0</div></div></div>
+                        <div class="card stat-card"><div class="icon-box orange"><i class="fas fa-percent"></i></div><div class="info"><div class="label">Margin Rata-rata</div><div class="value" id="statMargin">0%</div></div></div>
+                    </div>
+                    <div class="grid-2-1">
+                        <div class="card"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;"><h3 style="font-size:16px;font-weight:600;"><i class="fas fa-chart-line text-accent"></i> Pendapatan 7 Hari</h3></div><div class="chart-container"><canvas id="revenueChart"></canvas></div></div>
+                        <div class="card"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;"><h3 style="font-size:16px;font-weight:600;"><i class="fas fa-chart-pie text-accent"></i> Kategori</h3></div><div class="chart-container" style="height:200px;"><canvas id="categoryChart"></canvas></div></div>
+                    </div>
+                    <div class="card mt-20">
+                        <div class="flex-between"><h3 style="font-size:16px;font-weight:600;"><i class="fas fa-clock text-accent"></i> Aktivitas Terakhir</h3><span class="text-muted" style="font-size:13px;">Lihat semua <i class="fas fa-arrow-right"></i></span></div>
+                        <div style="margin-top:12px;display:flex;flex-direction:column;gap:8px;" id="recentActivities">
+                            <div class="flex-between" style="padding:8px 0;border-bottom:1px solid var(--border-color);">
+                                <span><i class="fas fa-file-invoice text-accent"></i> Invoice #INV-001 dibuat</span>
+                                <span class="text-muted" style="font-size:13px;">2 menit lalu</span>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ===== HPP ===== -->
+                <section class="page-section" id="page-hpp">
+                    <div class="section-header"><h1><i class="fas fa-calculator"></i> HPP & Kalkulator Harga</h1><p>Hitung Harga Pokok Penjualan & dapatkan saran harga jual optimal</p></div>
+                    <div class="grid-2">
+                        <div class="card">
+                            <h3 style="font-size:17px;font-weight:600;margin-bottom:16px;"><i class="fas fa-sliders-h text-accent"></i> Input Data</h3>
+                            <div class="form-group"><label>Harga Vendor (per unit)</label><input type="number" id="hppVendorPrice" value="25000" placeholder="Contoh: 25000" /></div>
+                            <div class="form-group"><label>Kuantitas</label><input type="number" id="hppQuantity" value="100" placeholder="Jumlah barang" /></div>
+                            <div class="form-group"><label>Diskon Vendor (%)</label><input type="number" id="hppDiscount" value="5" placeholder="Contoh: 5" step="0.5" /><div class="input-hint">Diskon yang diberikan vendor kepada Anda</div></div>
+                            <div class="form-group"><label>Markup / Margin yang Diinginkan (%)</label><input type="number" id="hppMarkup" value="30" placeholder="Contoh: 30" step="0.5" /><div class="input-hint">Keuntungan yang Anda inginkan dari harga jual</div></div>
+                            <button class="btn btn-primary w-full" id="hppCalculateBtn"><i class="fas fa-sync"></i> Hitung Sekarang</button>
+                        </div>
+                        <div class="card">
+                            <h3 style="font-size:17px;font-weight:600;margin-bottom:16px;"><i class="fas fa-chart-bar text-accent"></i> Hasil Analisis</h3>
+                            <div class="hpp-result" id="hppResult" style="background:var(--bg-input);border-radius:var(--radius);padding:24px;border:1px solid var(--border-color);display:flex;flex-direction:column;gap:14px;">
+                                <div class="flex-between" style="padding:8px 0;border-bottom:1px solid var(--border-color);"><span style="color:var(--text-secondary);font-size:14px;">Total Biaya Vendor</span><span style="font-weight:700;font-size:18px;" id="hppTotalCost">Rp 0</span></div>
+                                <div class="flex-between" style="padding:8px 0;border-bottom:1px solid var(--border-color);"><span style="color:var(--text-secondary);font-size:14px;">Biaya per Unit (setelah diskon)</span><span style="font-weight:700;font-size:18px;" id="hppUnitCost">Rp 0</span></div>
+                                <div class="flex-between" style="padding:8px 0;border-bottom:1px solid var(--border-color);"><span style="color:var(--text-secondary);font-size:14px;">Harga Jual yang Disarankan</span><span style="font-weight:700;font-size:22px;color:var(--accent);" id="hppSellingPrice">Rp 0</span></div>
+                                <div class="flex-between" style="padding:8px 0;border-bottom:1px solid var(--border-color);"><span style="color:var(--text-secondary);font-size:14px;">Total Pendapatan</span><span style="font-weight:700;font-size:18px;color:var(--success);" id="hppRevenue">Rp 0</span></div>
+                                <div class="flex-between" style="padding:8px 0;border-bottom:1px solid var(--border-color);"><span style="color:var(--text-secondary);font-size:14px;">Total Keuntungan</span><span style="font-weight:700;font-size:18px;color:var(--success);" id="hppProfit">Rp 0</span></div>
+                                <div class="flex-between" style="padding:8px 0;border-bottom:1px solid var(--border-color);"><span style="color:var(--text-secondary);font-size:14px;">Margin Keuntungan</span><span style="font-weight:700;font-size:18px;" id="hppMargin">0%</span></div>
+                                <div class="flex-between" style="padding:8px 0;border-bottom:none;padding-top:4px;"><span style="color:var(--text-secondary);font-size:14px;">Saran</span><span style="font-size:14px;font-weight:400;color:var(--text-secondary);" id="hppAdvice">—</span></div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ===== INVOICE ===== -->
+                <section class="page-section" id="page-invoice">
+                    <div class="section-header"><h1><i class="fas fa-file-invoice"></i> Generator Invoice</h1><p>Buat invoice profesional untuk pelanggan Anda</p></div>
+                    <div class="grid-2">
+                        <div class="card">
+                            <h3 style="font-size:17px;font-weight:600;margin-bottom:16px;"><i class="fas fa-edit text-accent"></i> Detail Invoice</h3>
+                            <div class="form-group"><label>Nomor Invoice</label><input type="text" id="invNumber" value="INV-001" /></div>
+                            <div class="form-group"><label>Tanggal</label><input type="date" id="invDate" /></div>
+                            <div class="form-group"><label>Pelanggan</label><select id="invCustomer"><option value="">Pilih pelanggan...</option></select></div>
+                            <div class="form-group"><label>Item (deskripsi, qty, harga)</label>
+                                <div id="invoiceItemsContainer">
+                                    <div class="invoice-item-row">
+                                        <input type="text" class="inv-item-desc" placeholder="Deskripsi" value="Kartu Nama" />
+                                        <input type="number" class="inv-item-qty" placeholder="Qty" value="10" />
+                                        <input type="number" class="inv-item-price" placeholder="Harga" value="15000" />
+                                        <button class="btn btn-danger btn-sm inv-remove-item" style="padding:6px 10px;"><i class="fas fa-trash"></i></button>
+                                    </div>
+                                    <div class="invoice-item-row">
+                                        <input type="text" class="inv-item-desc" placeholder="Deskripsi" value="Flyer A4" />
+                                        <input type="number" class="inv-item-qty" placeholder="Qty" value="5" />
+                                        <input type="number" class="inv-item-price" placeholder="Harga" value="25000" />
+                                        <button class="btn btn-danger btn-sm inv-remove-item" style="padding:6px 10px;"><i class="fas fa-trash"></i></button>
+                                    </div>
+                                </div>
+                                <button class="btn btn-outline btn-sm" id="invAddItem"><i class="fas fa-plus"></i> Tambah Item</button>
+                            </div>
+                            <div class="form-group"><label>Catatan</label><textarea id="invNote" rows="2" placeholder="Catatan tambahan..."></textarea></div>
+                            <div class="flex gap-12" style="flex-wrap:wrap;">
+                                <button class="btn btn-primary" id="invGenerateBtn"><i class="fas fa-file-pdf"></i> Generate Invoice</button>
+                                <button class="btn btn-success" id="invCopyBtn"><i class="fas fa-copy"></i> Salin</button>
+                                <button class="btn btn-outline" id="invPdfBtn"><i class="fas fa-file-pdf"></i> PDF</button>
+                            </div>
+                        </div>
+                        <div class="card">
+                            <h3 style="font-size:17px;font-weight:600;margin-bottom:16px;"><i class="fas fa-eye text-accent"></i> Preview Invoice</h3>
+                            <div class="invoice-preview" id="invoicePreview">
+                                <div class="inv-header"><div><div class="title">INVOICE</div><div style="font-size:13px;color:var(--text-muted);" id="previewBusinessName">Toko Percetakan</div></div><div class="inv-number" id="previewInvNumber">#INV-001</div></div>
+                                <div class="inv-customer"><div><span class="label">Pelanggan:</span> <span id="previewCustomer">—</span></div><div><span class="label">Tanggal:</span> <span id="previewDate">—</span></div></div>
+                                <table><thead><tr><th>Item</th><th>Qty</th><th>Harga</th><th>Subtotal</th></tr></thead><tbody id="previewItemsBody"><tr><td colspan="4" class="text-muted text-center">Belum ada item</td></tr></tbody><tfoot><tr class="total-row"><td colspan="3" style="text-align:right;">Total</td><td id="previewTotal">Rp 0</td></tr></tfoot></table>
+                                <div style="margin-top:12px;font-size:13px;color:var(--text-muted);" id="previewNote">—</div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ===== WHATSAPP ===== -->
+                <section class="page-section" id="page-whatsapp">
+                    <div class="section-header"><h1><i class="fab fa-whatsapp" style="color:#25D366;"></i> Generator WhatsApp</h1><p>Kirim pesan cepat ke pelanggan via WhatsApp</p></div>
+                    <div class="grid-2">
+                        <div class="card">
+                            <h3 style="font-size:17px;font-weight:600;margin-bottom:16px;"><i class="fas fa-comment-dots text-accent"></i> Komposisi Pesan</h3>
+                            <div class="form-group"><label>Pilih Pelanggan</label><select id="waCustomer"><option value="">Pilih pelanggan...</option></select></div>
+                            <div class="form-group"><label>Nomor Telepon (manual)</label><input type="text" id="waPhone" placeholder="628123456789" /><div class="input-hint">Gunakan kode negara, contoh: 628123456789</div></div>
+                            <div class="form-group"><label>Template Pesan</label><select id="waTemplate"><option value="custom">Kustom</option><option value="order">Konfirmasi Pesanan</option><option value="invoice">Pengiriman Invoice</option><option value="promo">Promo / Penawaran</option></select></div>
+                            <div class="form-group"><label>Pesan</label><textarea id="waMessage" rows="5" placeholder="Tulis pesan Anda di sini..."></textarea></div>
+                            <div class="flex gap-12" style="flex-wrap:wrap;">
+                                <button class="btn btn-success" id="waSendBtn"><i class="fab fa-whatsapp"></i> Buka WhatsApp</button>
+                                <button class="btn btn-outline" id="waCopyBtn"><i class="fas fa-copy"></i> Salin Pesan</button>
+                                <button class="btn btn-primary" id="waApiBtn"><i class="fas fa-bolt"></i> Kirim via API (simulasi)</button>
+                            </div>
+                        </div>
+                        <div class="card">
+                            <h3 style="font-size:17px;font-weight:600;margin-bottom:16px;"><i class="fas fa-eye text-accent"></i> Preview Pesan</h3>
+                            <div class="wa-preview" id="waPreview"><span class="text-muted">Pesan akan muncul di sini...</span></div>
+                            <div style="margin-top:12px;font-size:13px;color:var(--text-muted);"><i class="fas fa-info-circle"></i> Klik "Buka WhatsApp" untuk mengirim pesan ini</div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ===== CUSTOMERS ===== -->
+                <section class="page-section" id="page-customers">
+                    <div class="section-header"><h1><i class="fas fa-users"></i> Data Pelanggan</h1><p>Kelola semua pelanggan Anda dalam satu tempat</p></div>
+                    <div class="grid-2-1 mb-20">
+                        <div class="card">
+                            <div class="flex-between mb-12"><h3 style="font-size:16px;font-weight:600;"><i class="fas fa-list text-accent"></i> Daftar Pelanggan</h3><button class="btn btn-primary btn-sm" id="customerShowAdd"><i class="fas fa-plus"></i> Tambah</button></div>
+                            <div class="search-box"><input type="text" id="customerSearch" placeholder="Cari pelanggan..." /><i class="fas fa-search" style="color:var(--text-muted);"></i></div>
+                            <div class="table-wrap"><table><thead><tr><th>Nama</th><th>Telepon</th><th>Email</th><th>Aksi</th></tr></thead><tbody id="customerTableBody"><tr><td colspan="4" class="text-muted text-center">Belum ada pelanggan</td></tr></tbody></table></div>
+                        </div>
+                        <div class="card" id="customerFormCard">
+                            <h3 style="font-size:16px;font-weight:600;margin-bottom:12px;"><i class="fas fa-user-plus text-accent"></i> <span id="customerFormTitle">Tambah Pelanggan</span></h3>
+                            <div class="form-group"><label>Nama Lengkap</label><input type="text" id="custName" placeholder="Nama pelanggan" /></div>
+                            <div class="form-group"><label>Telepon</label><input type="text" id="custPhone" placeholder="08123456789" /></div>
+                            <div class="form-group"><label>Email</label><input type="email" id="custEmail" placeholder="email@domain.com" /></div>
+                            <div class="form-group"><label>Alamat / Perusahaan</label><input type="text" id="custAddress" placeholder="Alamat atau nama perusahaan" /></div>
+                            <div class="flex gap-12"><button class="btn btn-primary" id="customerSaveBtn"><i class="fas fa-save"></i> Simpan</button><button class="btn btn-outline" id="customerCancelBtn"><i class="fas fa-times"></i> Batal</button></div>
+                            <input type="hidden" id="custEditId" value="" />
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ===== STOCK ===== -->
+                <section class="page-section" id="page-stock">
+                    <div class="section-header"><h1><i class="fas fa-boxes"></i> Manajemen Stok</h1><p>Kelola inventaris produk cetakan yang Anda jual</p></div>
+                    <div class="grid-2 mb-20">
+                        <div class="card">
+                            <h3 style="font-size:17px;font-weight:600;margin-bottom:16px;"><i class="fas fa-plus-circle text-accent"></i> Tambah Produk</h3>
+                            <div class="form-group"><label>Nama Produk</label><input type="text" id="stockName" placeholder="Kartu Nama, Flyer, dll" /></div>
+                            <div class="form-group"><label>Stok Awal</label><input type="number" id="stockQty" value="50" /></div>
+                            <div class="form-group"><label>Harga Jual Satuan</label><input type="number" id="stockPrice" value="15000" /></div>
+                            <button class="btn btn-primary" id="stockAddBtn"><i class="fas fa-plus"></i> Tambah Produk</button>
+                        </div>
+                        <div class="card">
+                            <h3 style="font-size:17px;font-weight:600;margin-bottom:16px;"><i class="fas fa-list text-accent"></i> Daftar Produk</h3>
+                            <div class="table-wrap"><table><thead><tr><th>Produk</th><th>Stok</th><th>Harga</th><th>Aksi</th></tr></thead><tbody id="stockTableBody"><tr><td colspan="4" class="text-muted text-center">Belum ada produk</td></tr></tbody></table></div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ===== REPORTS ===== -->
+                <section class="page-section" id="page-reports">
+                    <div class="section-header"><h1><i class="fas fa-chart-pie"></i> Laporan Laba-Rugi</h1><p>Ringkasan keuangan usaha Anda</p></div>
+                    <div class="grid-2">
+                        <div class="card">
+                            <h3 style="font-size:17px;font-weight:600;margin-bottom:16px;"><i class="fas fa-money-bill-wave text-accent"></i> Ringkasan</h3>
+                            <div style="display:flex;flex-direction:column;gap:14px;">
+                                <div class="flex-between" style="padding:8px 0;border-bottom:1px solid var(--border-color);"><span style="color:var(--text-secondary);">Total Pendapatan</span><span style="font-weight:700;font-size:20px;color:var(--success);" id="reportRevenue">Rp 0</span></div>
+                                <div class="flex-between" style="padding:8px 0;border-bottom:1px solid var(--border-color);"><span style="color:var(--text-secondary);">Total Biaya (HPP)</span><span style="font-weight:700;font-size:20px;color:var(--danger);" id="reportCost">Rp 0</span></div>
+                                <div class="flex-between" style="padding:8px 0;border-bottom:1px solid var(--border-color);"><span style="color:var(--text-secondary);">Laba Kotor</span><span style="font-weight:700;font-size:24px;color:var(--accent);" id="reportProfit">Rp 0</span></div>
+                                <div class="flex-between" style="padding:8px 0;"><span style="color:var(--text-secondary);">Margin Laba</span><span style="font-weight:700;font-size:18px;" id="reportMargin">0%</span></div>
+                            </div>
+                            <button class="btn btn-outline mt-12" id="reportExportExcel"><i class="fas fa-file-excel"></i> Ekspor ke Excel</button>
+                        </div>
+                        <div class="card">
+                            <h3 style="font-size:17px;font-weight:600;margin-bottom:16px;"><i class="fas fa-history text-accent"></i> Riwayat Transaksi</h3>
+                            <div class="table-wrap"><table><thead><tr><th>Invoice</th><th>Total</th><th>Tanggal</th></tr></thead><tbody id="reportTransactions"><tr><td colspan="3" class="text-muted text-center">Belum ada transaksi</td></tr></tbody></table></div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ===== SETTINGS ===== -->
+                <section class="page-section" id="page-settings">
+                    <div class="section-header"><h1><i class="fas fa-cog"></i> Pengaturan</h1><p>Konfigurasi lengkap aplikasi usaha Anda</p></div>
+                    <div class="grid-2">
+                        <div class="card">
+                            <div class="settings-group"><h3><i class="fas fa-store"></i> Profil Usaha</h3><div class="settings-row"><div class="form-group"><label>Nama Usaha</label><input type="text" id="settingBusinessName" value="Toko Percetakan" /></div><div class="form-group"><label>Alamat</label><input type="text" id="settingAddress" value="Jl. Contoh No. 123, Kota" /></div><div class="form-group"><label>Telepon</label><input type="text" id="settingPhone" value="08123456789" /></div><div class="form-group"><label>Email</label><input type="email" id="settingEmail" value="info@percetakan.com" /></div></div></div>
+                            <div class="settings-group"><h3><i class="fas fa-chart-line"></i> Keuangan</h3><div class="settings-row"><div class="form-group"><label>Mata Uang</label><select id="settingCurrency"><option value="Rp">Rupiah (Rp)</option><option value="$">Dollar ($)</option></select></div><div class="form-group"><label>Pajak (%)</label><input type="number" id="settingTax" value="11" step="0.5" /></div></div></div>
+                            <button class="btn btn-primary" id="settingsSaveBtn"><i class="fas fa-save"></i> Simpan Pengaturan</button>
+                        </div>
+                        <div class="card">
+                            <div class="settings-group"><h3><i class="fas fa-palette"></i> Tampilan & Tema</h3><div class="settings-row"><div class="form-group"><label>Mode Gelap</label><select id="settingDarkMode"><option value="on">Aktif</option><option value="off">Nonaktif</option></select></div><div class="form-group"><label>Warna Aksen</label><input type="color" id="settingAccentColor" value="#6c8cff" /></div></div></div>
+                            <div class="settings-group"><h3><i class="fas fa-cloud-sun"></i> Cuaca</h3><div class="form-group"><label>API Key OpenWeatherMap (opsional)</label><input type="text" id="settingWeatherKey" placeholder="Masukkan API key untuk cuaca real" /><div class="input-hint">Kosongkan untuk menggunakan simulasi</div></div></div>
+                            <div class="settings-group"><h3><i class="fas fa-database"></i> Data</h3><div class="flex gap-12" style="flex-wrap:wrap;"><button class="btn btn-outline" id="settingsExportBtn"><i class="fas fa-download"></i> Ekspor Data</button><button class="btn btn-outline" id="settingsImportBtn"><i class="fas fa-upload"></i> Restore</button><button class="btn btn-danger" id="settingsResetBtn"><i class="fas fa-undo"></i> Reset Default</button><input type="file" id="settingsImportFile" accept=".json" style="display:none;" /></div></div>
+                        </div>
+                    </div>
+                </section>
+
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast -->
+    <div class="toast-container" id="toastContainer"></div>
+
+    <script>
+        // ============================================================
+        //  STORE
+        // ============================================================
+        const Store = {
+            customers: [],
+            invoices: [],
+            products: [],
+            settings: {
+                businessName: 'Toko Percetakan',
+                address: 'Jl. Contoh No. 123, Kota',
+                phone: '08123456789',
+                email: 'info@percetakan.com',
+                currency: 'Rp',
+                tax: 11,
+                darkMode: 'on',
+                accentColor: '#6c8cff',
+                weatherKey: ''
+            },
+            revenueData: [120000, 95000, 150000, 180000, 130000, 210000, 165000],
+            categoryData: [40, 25, 20, 15],
+            orderCount: 0,
+            marginPercent: 32,
+            recentActivities: [],
+            init() {
+                try {
+                    const saved = localStorage.getItem('printDashPro');
+                    if (saved) {
+                        const parsed = JSON.parse(saved);
+                        Object.assign(this, parsed);
+                        if (!this.settings) this.settings = {};
+                        if (!this.revenueData) this.revenueData = [120000, 95000, 150000, 180000, 130000, 210000, 165000];
+                        if (!this.categoryData) this.categoryData = [40, 25, 20, 15];
+                        if (!this.recentActivities) this.recentActivities = [];
+                    }
+                } catch (e) { /* ignore */ }
+                this.save();
+            },
+            save() {
+                try {
+                    localStorage.setItem('printDashPro', JSON.stringify({
+                        customers: this.customers,
+                        invoices: this.invoices,
+                        products: this.products,
+                        settings: this.settings,
+                        revenueData: this.revenueData,
+                        categoryData: this.categoryData,
+                        orderCount: this.orderCount,
+                        marginPercent: this.marginPercent,
+                        recentActivities: this.recentActivities
+                    }));
+                } catch (e) { /* ignore */ }
+            },
+            addCustomer(c) {
+                c.id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+                this.customers.push(c);
+                this.save();
+                return c;
+            },
+            updateCustomer(id, data) {
+                const idx = this.customers.findIndex(c => c.id === id);
+                if (idx > -1) { this.customers[idx] = { ...this.customers[idx], ...data };
+                    this.save(); return true; }
+                return false;
+            },
+            deleteCustomer(id) {
+                this.customers = this.customers.filter(c => c.id !== id);
+                this.save();
+            },
+            getCustomer(id) { return this.customers.find(c => c.id === id); },
+            getCustomerOptions() {
+                return this.customers.map(c => `<option value="${c.id}">${c.name} - ${c.phone}</option>`).join('');
+            },
+            generateInvoiceNumber() {
+                const num = this.invoices.length + 1;
+                return `INV-${String(num).padStart(3, '0')}`;
+            },
+            addProduct(p) {
+                p.id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+                this.products.push(p);
+                this.save();
+                return p;
+            },
+            updateProduct(id, data) {
+                const idx = this.products.findIndex(p => p.id === id);
+                if (idx > -1) { this.products[idx] = { ...this.products[idx], ...data };
+                    this.save(); return true; }
+                return false;
+            },
+            deleteProduct(id) {
+                this.products = this.products.filter(p => p.id !== id);
+                this.save();
+            },
+            reduceStock(productId, qty) {
+                const p = this.products.find(pr => pr.id === productId);
+                if (p) {
+                    p.stock = Math.max(0, p.stock - qty);
+                    this.save();
+                    if (p.stock === 0) {
+                        this.notifyBrowser(`Stok ${p.name} habis!`, 'Segera pesan ulang ke vendor.');
+                    } else if (p.stock < 10) {
+                        this.notifyBrowser(`Stok ${p.name} tersisa ${p.stock}`, 'Segera lakukan restock.');
+                    }
+                    return true;
+                }
+                return false;
+            },
+            notifyBrowser(title, body) {
+                if (!('Notification' in window)) return;
+                if (Notification.permission === 'granted') {
+                    new Notification(title, { body, icon: 'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/svgs/solid/print.svg' });
+                } else if (Notification.permission === 'default') {
+                    Notification.requestPermission();
+                }
+            },
+            addActivity(text) {
+                this.recentActivities.unshift({ text, time: new Date().toISOString() });
+                if (this.recentActivities.length > 20) this.recentActivities.pop();
+                this.save();
+            }
+        };
+
+        // ============================================================
+        //  INIT STORE
+        // ============================================================
+        Store.init();
+
+        // ============================================================
+        //  DOM REFS & HELPERS
+        // ============================================================
+        const $ = (sel) => document.querySelector(sel);
+        const $$ = (sel) => document.querySelectorAll(sel);
+
+        function showToast(msg, type = 'info') {
+            const container = $('#toastContainer');
+            const toast = document.createElement('div');
+            toast.className = `toast ${type}`;
+            const icon = type === 'success' ? 'fa-check-circle' : type === 'error' ? 'fa-exclamation-circle' :
+                'fa-info-circle';
+            toast.innerHTML = `<i class="fas ${icon}"></i> ${msg}`;
+            container.appendChild(toast);
+            setTimeout(() => { toast.style.opacity = '0';
+                toast.style.transform = 'translateY(20px)';
+                setTimeout(() => toast.remove(), 400); }, 3000);
+        }
+
+        // ============================================================
+        //  AUTHENTICATION
+        // ============================================================
+        const loginPage = $('#loginPage');
+        const app = $('#app');
+        const loginBtn = $('#loginBtn');
+        const loginError = $('#loginError');
+
+        function checkAuth() {
+            const logged = localStorage.getItem('printDashLogged') === 'true';
+            if (logged) {
+                document.body.classList.add('logged-in');
+                initApp();
+            } else {
+                document.body.classList.remove('logged-in');
+            }
+        }
+
+        loginBtn.addEventListener('click', () => {
+            const user = $('#loginUsername').value.trim();
+            const pass = $('#loginPassword').value.trim();
+            if (user === 'admin' && pass === 'admin') {
+                localStorage.setItem('printDashLogged', 'true');
+                document.body.classList.add('logged-in');
+                loginError.style.display = 'none';
+                initApp();
+            } else {
+                loginError.style.display = 'block';
+            }
+        });
+
+        $('#loginPassword').addEventListener('keydown', (e) => { if (e.key === 'Enter') loginBtn.click(); });
+        $('#loginUsername').addEventListener('keydown', (e) => { if (e.key === 'Enter') loginBtn.click(); });
+
+        $('#logoutBtn').addEventListener('click', (e) => {
+            e.preventDefault();
+            localStorage.removeItem('printDashLogged');
+            document.body.classList.remove('logged-in');
+            showToast('Anda telah logout', 'info');
+        });
+
+        // ============================================================
+        //  NAVIGATION
+        // ============================================================
+        const navLinks = $$('#mainNav a');
+        const pageMap = {
+            dashboard: $('#page-dashboard'),
+            hpp: $('#page-hpp'),
+            invoice: $('#page-invoice'),
+            whatsapp: $('#page-whatsapp'),
+            customers: $('#page-customers'),
+            stock: $('#page-stock'),
+            reports: $('#page-reports'),
+            settings: $('#page-settings')
+        };
+
+        navLinks.forEach(link => {
+            link.addEventListener('click', (e) => {
+                e.preventDefault();
+                const page = link.dataset.page;
+                navLinks.forEach(l => l.classList.remove('active'));
+                link.classList.add('active');
+                Object.keys(pageMap).forEach(key => {
+                    pageMap[key].classList.toggle('active', key === page);
+                });
+                if (page === 'dashboard') {
+                    setTimeout(() => {
+                        if (window.revenueChartInstance) window.revenueChartInstance.resize();
+                        if (window.categoryChartInstance) window.categoryChartInstance.resize();
+                    }, 200);
+                }
+                if (page === 'invoice' || page === 'whatsapp') populateCustomerDropdowns();
+                if (page === 'stock') renderStockTable();
+                if (page === 'reports') updateReports();
+            });
+        });
+
+        // ============================================================
+        //  CLOCK
+        // ============================================================
+        function updateClock() {
+            const now = new Date();
+            const time = now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            const date = now.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long',
+                year: 'numeric' });
+            $('#clockTime').textContent = time;
+            $('#clockDate').textContent = date;
+        }
+        updateClock();
+        setInterval(updateClock, 1000);
+
+        // ============================================================
+        //  WEATHER
+        // ============================================================
+        let weatherIdx = 0;
+
+        function fetchWeather() {
+            const key = Store.settings.weatherKey || '';
+            const lat = localStorage.getItem('weatherLat') || '-6.2';
+            const lon = localStorage.getItem('weatherLon') || '106.8';
+            if (key) {
+                fetch(
+                        `https://api.openweathermap.org/data/2.5/weather?lat=${lat}&lon=${lon}&appid=${key}&units=metric&lang=id`
+                        )
+                    .then(r => r.json())
+                    .then(data => {
+                        if (data.main) {
+                            const temp = data.main.temp;
+                            const desc = data.weather[0].description;
+                            const icon = data.weather[0].icon;
+                            $('#weatherTemp').textContent = `${Math.round(temp)}°C`;
+                            $('#weatherDesc').textContent = desc;
+                            const iconMap = {
+                                '01d': 'fa-sun',
+                                '02d': 'fa-cloud-sun',
+                                '03d': 'fa-cloud',
+                                '04d': 'fa-cloud',
+                                '09d': 'fa-cloud-rain',
+                                '10d': 'fa-cloud-rain',
+                                '11d': 'fa-bolt',
+                                '13d': 'fa-snowflake',
+                                '50d': 'fa-smog',
+                                '01n': 'fa-moon',
+                                '02n': 'fa-cloud-moon',
+                                '03n': 'fa-cloud',
+                                '04n': 'fa-cloud',
+                                '09n': 'fa-cloud-rain',
+                                '10n': 'fa-cloud-rain',
+                                '11n': 'fa-bolt',
+                                '13n': 'fa-snowflake',
+                                '50n': 'fa-smog'
+                            };
+                            const faIcon = iconMap[icon] || 'fa-cloud';
+                            document.querySelector('.widget-weather .icon i').className = `fas ${faIcon}`;
+                        }
+                    })
+                    .catch(() => fallbackWeather());
+            } else {
+                fallbackWeather();
+            }
+        }
+
+        function fallbackWeather() {
+            const options = [
+                { icon: 'fa-sun', temp: 32, desc: 'Cerah' },
+                { icon: 'fa-cloud-sun', temp: 28, desc: 'Berawan' },
+                { icon: 'fa-cloud-rain', temp: 24, desc: 'Hujan Ringan' },
+                { icon: 'fa-cloud', temp: 26, desc: 'Mendung' },
+                { icon: 'fa-smog', temp: 22, desc: 'Kabut' }
+            ];
+            const w = options[weatherIdx % options.length];
+            $('#weatherTemp').textContent = `${w.temp}°C`;
+            $('#weatherDesc').textContent = w.desc;
+            document.querySelector('.widget-weather .icon i').className = `fas ${w.icon}`;
+            weatherIdx++;
+        }
+
+        // ============================================================
+        //  LOCATION
+        // ============================================================
+        function updateLocation() {
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(
+                    (pos) => {
+                        const { latitude, longitude } = pos.coords;
+                        localStorage.setItem('weatherLat', latitude);
+                        localStorage.setItem('weatherLon', longitude);
+                        fetch(
+                                `https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}&zoom=16`
+                                )
+                            .then(r => r.json())
+                            .then(data => {
+                                const addr = data.display_name || 'Lokasi terdeteksi';
+                                $('#locationText').textContent = addr.split(',').slice(0, 3).join(', ');
+                            })
+                            .catch(() => {
+                                $('#locationText').textContent =
+                                `${latitude.toFixed(4)}, ${longitude.toFixed(4)}`;
+                            });
+                        fetchWeather();
+                    },
+                    () => {
+                        $('#locationText').textContent = '📍 Lokasi tidak tersedia';
+                        fetchWeather();
+                    }, { enableHighAccuracy: true }
+                );
+            } else {
+                $('#locationText').textContent = '📍 Geolokasi tidak didukung';
+                fetchWeather();
+            }
+        }
+        updateLocation();
+        setInterval(fetchWeather, 600000);
+
+        // ============================================================
+        //  STATS
+        // ============================================================
+        function updateStats() {
+            const totalRevenue = Store.revenueData.reduce((a, b) => a + b, 0);
+            $('#statRevenue').textContent = `Rp ${totalRevenue.toLocaleString()}`;
+            $('#statOrders').textContent = Store.orderCount;
+            $('#statCustomers').textContent = Store.customers.length;
+            $('#statMargin').textContent = `${Store.marginPercent}%`;
+            $('#businessNameDisplay').textContent = Store.settings.businessName || 'Toko Percetakan';
+            const actContainer = $('#recentActivities');
+            if (Store.recentActivities.length === 0) {
+                actContainer.innerHTML =
+                    `<div class="text-muted text-center" style="padding:12px 0;">Belum ada aktivitas</div>`;
+            } else {
+                let html = '';
+                Store.recentActivities.slice(0, 5).forEach(act => {
+                    const time = new Date(act.time);
+                    const diff = Math.floor((Date.now() - time.getTime()) / 60000);
+                    const label = diff < 1 ? 'Baru saja' : diff < 60 ? `${diff} menit lalu` : `${Math.floor(diff/60)} jam lalu`;
+                    html +=
+                        `<div class="flex-between" style="padding:8px 0;border-bottom:1px solid var(--border-color);">
+                            <span>${act.text}</span>
+                            <span class="text-muted" style="font-size:13px;">${label}</span>
+                        </div>`;
+                });
+                actContainer.innerHTML = html;
+            }
+        }
+
+        // ============================================================
+        //  CHARTS (dengan error handling)
+        // ============================================================
+        let revenueChartInstance = null,
+            categoryChartInstance = null;
+
+        function initCharts() {
+            try {
+                if (typeof Chart === 'undefined') {
+                    console.warn('Chart.js tidak dimuat, grafik tidak tersedia');
+                    document.querySelectorAll('.chart-container').forEach(el => el.innerHTML =
+                        '<div class="text-muted">Grafik tidak tersedia (Chart.js gagal dimuat)</div>');
+                    return;
+                }
+                const ctx1 = document.getElementById('revenueChart').getContext('2d');
+                const ctx2 = document.getElementById('categoryChart').getContext('2d');
+                const days = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+                const gradient = ctx1.createLinearGradient(0, 0, 0, 220);
+                gradient.addColorStop(0, 'rgba(108,140,255,0.3)');
+                gradient.addColorStop(1, 'rgba(108,140,255,0.0)');
+
+                if (revenueChartInstance) revenueChartInstance.destroy();
+                revenueChartInstance = new Chart(ctx1, {
+                    type: 'line',
+                    data: {
+                        labels: days,
+                        datasets: [{
+                            label: 'Pendapatan',
+                            data: Store.revenueData,
+                            borderColor: '#6c8cff',
+                            backgroundColor: gradient,
+                            fill: true,
+                            tension: 0.4,
+                            pointBackgroundColor: '#6c8cff',
+                            pointBorderColor: '#fff',
+                            pointBorderWidth: 2,
+                            pointRadius: 4,
+                            pointHoverRadius: 7,
+                            borderWidth: 3,
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: {
+                                backgroundColor: 'rgba(11,13,21,0.9)',
+                                borderColor: 'rgba(108,140,255,0.3)',
+                                borderWidth: 1,
+                                titleColor: '#e8edf5',
+                                bodyColor: '#a0b0c8',
+                                callbacks: { label: (ctx) => `Rp ${ctx.parsed.y.toLocaleString()}` }
+                            }
+                        },
+                        scales: {
+                            y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#5e6f8a',
+                                    callback: (v) => `Rp${v.toLocaleString()}` } },
+                            x: { grid: { display: false }, ticks: { color: '#5e6f8a' } }
+                        }
+                    }
+                });
+
+                if (categoryChartInstance) categoryChartInstance.destroy();
+                categoryChartInstance = new Chart(ctx2, {
+                    type: 'doughnut',
+                    data: {
+                        labels: ['Kartu Nama', 'Flyer', 'Spanduk', 'Lainnya'],
+                        datasets: [{
+                            data: Store.categoryData,
+                            backgroundColor: ['#6c8cff', '#a78bfa', '#4ade80', '#facc15'],
+                            borderColor: 'var(--bg-primary)',
+                            borderWidth: 3,
+                            hoverOffset: 8,
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { position: 'bottom', labels: { color: '#a0b0c8', padding: 12, usePointStyle: true,
+                                    pointStyle: 'circle', font: { size: 11 } } },
+                            tooltip: {
+                                backgroundColor: 'rgba(11,13,21,0.9)',
+                                borderColor: 'rgba(108,140,255,0.3)',
+                                borderWidth: 1,
+                                titleColor: '#e8edf5',
+                                bodyColor: '#a0b0c8',
+                                callbacks: { label: (ctx) => `${ctx.label}: ${ctx.parsed}%` }
+                            }
+                        },
+                        cutout: '65%',
+                    }
+                });
+            } catch (e) {
+                console.warn('Gagal inisialisasi grafik:', e);
+                document.querySelectorAll('.chart-container').forEach(el => el.innerHTML =
+                    '<div class="text-muted">Grafik tidak dapat ditampilkan</div>');
+            }
+        }
+
+        // ============================================================
+        //  HPP
+        // ============================================================
+        function calculateHPP() {
+            const vendorPrice = parseFloat($('#hppVendorPrice').value) || 0;
+            const qty = parseFloat($('#hppQuantity').value) || 0;
+            const discount = parseFloat($('#hppDiscount').value) || 0;
+            const markup = parseFloat($('#hppMarkup').value) || 0;
+            if (vendorPrice <= 0 || qty <= 0) {
+                showToast('Masukkan harga vendor dan kuantitas yang valid', 'error');
+                return;
+            }
+            const discountFactor = 1 - (discount / 100);
+            const unitCost = vendorPrice * discountFactor;
+            const totalCost = unitCost * qty;
+            const sellingPrice = unitCost * (1 + (markup / 100));
+            const totalRevenue = sellingPrice * qty;
+            const profit = totalRevenue - totalCost;
+            const margin = totalRevenue > 0 ? (profit / totalRevenue) * 100 : 0;
+
+            $('#hppTotalCost').textContent = `Rp ${totalCost.toLocaleString()}`;
+            $('#hppUnitCost').textContent = `Rp ${unitCost.toLocaleString()}`;
+            $('#hppSellingPrice').textContent = `Rp ${sellingPrice.toLocaleString()}`;
+            $('#hppRevenue').textContent = `Rp ${totalRevenue.toLocaleString()}`;
+            $('#hppProfit').textContent = `Rp ${profit.toLocaleString()}`;
+            $('#hppMargin').textContent = `${margin.toFixed(1)}%`;
+
+            let advice = '';
+            if (margin >= 40) advice = '✅ Margin sangat baik! Pertahankan strategi ini.';
+            else if (margin >= 25) advice = '👍 Margin cukup baik. Anda bisa coba naikkan sedikit harga.';
+            else if (margin >= 15) advice = '📊 Margin standar. Pertimbangkan efisiensi biaya vendor.';
+            else advice = '⚠️ Margin rendah. Cari vendor dengan harga lebih kompetitif atau naikkan markup.';
+            $('#hppAdvice').textContent = advice;
+
+            Store.marginPercent = Math.round(margin);
+            updateStats();
+            Store.save();
+            showToast('HPP berhasil dihitung!', 'success');
+        }
+
+        $('#hppCalculateBtn').addEventListener('click', calculateHPP);
+        $$('#hppVendorPrice, #hppQuantity, #hppDiscount, #hppMarkup').forEach(el => {
+            el.addEventListener('keydown', (e) => { if (e.key === 'Enter') calculateHPP(); });
+        });
+        setTimeout(calculateHPP, 300);
+
+        // ============================================================
+        //  CUSTOMER DROPDOWNS
+        // ============================================================
+        function populateCustomerDropdowns() {
+            const opts = Store.getCustomerOptions();
+            const invSel = $('#invCustomer');
+            const waSel = $('#waCustomer');
+            const currentInv = invSel.value;
+            const currentWa = waSel.value;
+            invSel.innerHTML = `<option value="">Pilih pelanggan...</option>${opts}`;
+            waSel.innerHTML = `<option value="">Pilih pelanggan...</option>${opts}`;
+            if (currentInv) invSel.value = currentInv;
+            if (currentWa) waSel.value = currentWa;
+        }
+
+        // ============================================================
+        //  INVOICE
+        // ============================================================
+        function addInvoiceItem(desc = '', qty = 1, price = 0) {
+            const container = $('#invoiceItemsContainer');
+            const row = document.createElement('div');
+            row.className = 'invoice-item-row';
+            row.innerHTML = `
+                <input type="text" class="inv-item-desc" placeholder="Deskripsi" value="${desc}" />
+                <input type="number" class="inv-item-qty" placeholder="Qty" value="${qty}" />
+                <input type="number" class="inv-item-price" placeholder="Harga" value="${price}" />
+                <button class="btn btn-danger btn-sm inv-remove-item" style="padding:6px 10px;"><i class="fas fa-trash"></i></button>
+            `;
+            container.appendChild(row);
+            row.querySelector('.inv-remove-item').addEventListener('click', () => { row.remove();
+                updateInvoicePreview(); });
+            row.querySelectorAll('input').forEach(inp => inp.addEventListener('input', updateInvoicePreview));
+            updateInvoicePreview();
+        }
+
+        $('#invAddItem').addEventListener('click', () => addInvoiceItem('', 1, 0));
+
+        document.querySelectorAll('.inv-remove-item').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const row = btn.closest('.invoice-item-row');
+                if (document.querySelectorAll('.invoice-item-row').length > 1) {
+                    row.remove();
+                    updateInvoicePreview();
+                } else showToast('Minimal 1 item', 'error');
+            });
+        });
+        document.querySelectorAll('.invoice-item-row input').forEach(inp => inp.addEventListener('input',
+        updateInvoicePreview));
+
+        function updateInvoicePreview() {
+            try {
+                const rows = document.querySelectorAll('.invoice-item-row');
+                const tbody = $('#previewItemsBody');
+                let total = 0,
+                    html = '';
+                rows.forEach(row => {
+                    const desc = row.querySelector('.inv-item-desc').value || '-';
+                    const qty = parseFloat(row.querySelector('.inv-item-qty').value) || 0;
+                    const price = parseFloat(row.querySelector('.inv-item-price').value) || 0;
+                    const subtotal = qty * price;
+                    total += subtotal;
+                    html +=
+                        `<tr><td>${desc}</td><td>${qty}</td><td>Rp ${price.toLocaleString()}</td><td>Rp ${subtotal.toLocaleString()}</td></tr>`;
+                });
+                if (!html) html = `<tr><td colspan="4" class="text-muted text-center">Belum ada item</td></tr>`;
+                tbody.innerHTML = html;
+                $('#previewTotal').textContent = `Rp ${total.toLocaleString()}`;
+                const custId = $('#invCustomer').value;
+                const cust = Store.getCustomer(custId);
+                $('#previewCustomer').textContent = cust ? cust.name : '—';
+                const dateVal = $('#invDate').value;
+                if (dateVal) {
+                    const d = new Date(dateVal);
+                    $('#previewDate').textContent = d.toLocaleDateString('id-ID', { day: 'numeric', month: 'long',
+                        year: 'numeric' });
+                } else $('#previewDate').textContent = '—';
+                $('#previewInvNumber').textContent = $('#invNumber').value || '#INV-001';
+                $('#previewBusinessName').textContent = Store.settings.businessName || 'Toko Percetakan';
+                $('#previewNote').textContent = $('#invNote').value || '—';
+            } catch (e) { console.warn('Update preview error:', e); }
+        }
+
+        $('#invCustomer').addEventListener('change', updateInvoicePreview);
+        $('#invDate').addEventListener('change', updateInvoicePreview);
+        $('#invNumber').addEventListener('input', updateInvoicePreview);
+        $('#invNote').addEventListener('input', updateInvoicePreview);
+
+        (function() {
+            const today = new Date().toISOString().split('T')[0];
+            $('#invDate').value = today;
+            updateInvoicePreview();
+        })();
+
+        $('#invGenerateBtn').addEventListener('click', () => {
+            const invNum = $('#invNumber').value || Store.generateInvoiceNumber();
+            const custId = $('#invCustomer').value;
+            const cust = Store.getCustomer(custId);
+            const items = [];
+            let stockError = false;
+            document.querySelectorAll('.invoice-item-row').forEach(row => {
+                const desc = row.querySelector('.inv-item-desc').value || '-';
+                const qty = parseFloat(row.querySelector('.inv-item-qty').value) || 0;
+                const price = parseFloat(row.querySelector('.inv-item-price').value) || 0;
+                if (qty > 0 && price > 0) {
+                    const product = Store.products.find(p => p.name.toLowerCase() === desc.toLowerCase());
+                    if (product) {
+                        if (product.stock < qty) {
+                            showToast(`Stok ${product.name} tidak cukup (tersisa ${product.stock})`, 'error');
+                            stockError = true;
+                        } else {
+                            Store.reduceStock(product.id, qty);
+                        }
+                    }
+                    items.push({ desc, qty, price, subtotal: qty * price });
+                }
+            });
+            if (stockError) return;
+            if (items.length === 0) { showToast('Tambahkan item terlebih dahulu', 'error'); return; }
+            const total = items.reduce((s, i) => s + i.subtotal, 0);
+            const invoice = {
+                number: invNum,
+                date: $('#invDate').value || new Date().toISOString().split('T')[0],
+                customer: cust ? cust.name : 'Pelanggan',
+                customerId: custId || null,
+                items,
+                total,
+                note: $('#invNote').value || '',
+                createdAt: new Date().toISOString()
+            };
+            Store.invoices.push(invoice);
+            Store.save();
+            showToast(`Invoice ${invNum} berhasil dibuat!`, 'success');
+            Store.orderCount += 1;
+            Store.addActivity(`Invoice ${invNum} dibuat untuk ${cust ? cust.name : 'Pelanggan'}`);
+            const bump = Math.round(total * 0.1);
+            Store.revenueData = Store.revenueData.map((v, i) => i === Store.revenueData.length - 1 ? v + bump : v);
+            if (window.revenueChartInstance) {
+                window.revenueChartInstance.data.datasets[0].data = Store.revenueData;
+                window.revenueChartInstance.update();
+            }
+            Store.save();
+            updateStats();
+            renderStockTable();
+            const nextNum = Store.generateInvoiceNumber();
+            $('#invNumber').value = nextNum;
+            Store.notifyBrowser('Invoice Baru', `Invoice ${invNum} telah dibuat.`);
+        });
+
+        $('#invCopyBtn').addEventListener('click', () => {
+            const preview = $('#invoicePreview');
+            const text = preview.textContent.trim();
+            navigator.clipboard.writeText(text).then(() => showToast('Invoice disalin ke clipboard', 'success'))
+                .catch(() => {
+                    const range = document.createRange();
+                    range.selectNode(preview);
+                    window.getSelection().removeAllRanges();
+                    window.getSelection().addRange(range);
+                    document.execCommand('copy');
+                    showToast('Invoice disalin', 'success');
+                });
+        });
+
+        $('#invPdfBtn').addEventListener('click', () => {
+            try {
+                if (typeof html2canvas === 'undefined' || typeof window.jspdf === 'undefined') {
+                    showToast('Library PDF tidak tersedia, periksa koneksi internet', 'error');
+                    return;
+                }
+                const preview = $('#invoicePreview');
+                html2canvas(preview, { scale: 2, backgroundColor: '#1a1f2e' }).then(canvas => {
+                    const imgData = canvas.toDataURL('image/png');
+                    const { jsPDF } = window.jspdf;
+                    const doc = new jsPDF('p', 'mm', 'a4');
+                    const imgWidth = 190;
+                    const imgHeight = (canvas.height * imgWidth) / canvas.width;
+                    doc.addImage(imgData, 'PNG', 10, 10, imgWidth, imgHeight);
+                    doc.save(`Invoice_${$('#invNumber').value || 'invoice'}.pdf`);
+                    showToast('PDF berhasil diunduh', 'success');
+                }).catch(() => showToast('Gagal generate PDF', 'error'));
+            } catch (e) {
+                showToast('Terjadi error saat membuat PDF', 'error');
+                console.error(e);
+            }
+        });
+
+        // ============================================================
+        //  WHATSAPP
+        // ============================================================
+        function updateWaPreview() {
+            const msg = $('#waMessage').value || 'Pesan kosong...';
+            $('#waPreview').textContent = msg;
+        }
+        $('#waMessage').addEventListener('input', updateWaPreview);
+
+        function setWaTemplate(tpl) {
+            const templates = {
+                custom: '',
+                order: 'Halo, pesanan Anda telah kami terima dan sedang diproses. Terima kasih!',
+                invoice: 'Kami kirimkan invoice untuk pesanan Anda. Silakan cek lampiran. Terima kasih.',
+                promo: 'Promo spesial untuk Anda! Dapatkan diskon 15% untuk semua produk cetak. Hubungi kami sekarang!'
+            };
+            $('#waMessage').value = templates[tpl] || '';
+            updateWaPreview();
+        }
+        $('#waTemplate').addEventListener('change', (e) => setWaTemplate(e.target.value));
+        $('#waCustomer').addEventListener('change', (e) => {
+            const id = e.target.value;
+            if (id) { const c = Store.getCustomer(id); if (c) $('#waPhone').value = c.phone || ''; }
+        });
+
+        $('#waSendBtn').addEventListener('click', () => {
+            let phone = $('#waPhone').value.trim();
+            const msg = $('#waMessage').value.trim();
+            if (!phone) {
+                const custId = $('#waCustomer').value;
+                if (custId) { const c = Store.getCustomer(custId); if (c) phone = c.phone || ''; }
+            }
+            if (!phone) { showToast('Masukkan nomor telepon atau pilih pelanggan', 'error'); return; }
+            if (!msg) { showToast('Tulis pesan terlebih dahulu', 'error'); return; }
+            phone = phone.replace(/[^0-9]/g, '');
+            if (!phone.startsWith('62') && !phone.startsWith('0')) phone = '62' + phone;
+            if (phone.startsWith('0')) phone = '62' + phone.slice(1);
+            const url = `https://wa.me/${phone}?text=${encodeURIComponent(msg)}`;
+            window.open(url, '_blank');
+            showToast('Membuka WhatsApp...', 'success');
+            Store.addActivity(`Pesan WhatsApp dikirim ke ${phone}`);
+        });
+
+        $('#waCopyBtn').addEventListener('click', () => {
+            const msg = $('#waMessage').value;
+            if (!msg) { showToast('Tidak ada pesan untuk disalin', 'error'); return; }
+            navigator.clipboard.writeText(msg).then(() => showToast('Pesan disalin ke clipboard', 'success'))
+                .catch(() => {
+                    const ta = document.createElement('textarea');
+                    ta.value = msg;
+                    document.body.appendChild(ta);
+                    ta.select();
+                    document.execCommand('copy');
+                    ta.remove();
+                    showToast('Pesan disalin', 'success');
+                });
+        });
+
+        $('#waApiBtn').addEventListener('click', () => {
+            const phone = $('#waPhone').value.trim();
+            const msg = $('#waMessage').value.trim();
+            if (!phone || !msg) { showToast('Lengkapi nomor dan pesan', 'error'); return; }
+            showToast(`✅ Pesan terkirim (simulasi) ke ${phone}`, 'success');
+            Store.addActivity(`Pesan WhatsApp via API ke ${phone}`);
+        });
+
+        setWaTemplate('custom');
+
+        // ============================================================
+        //  CUSTOMERS CRUD
+        // ============================================================
+        let editCustomerId = null;
+
+        function renderCustomerTable() {
+            const tbody = $('#customerTableBody');
+            const search = $('#customerSearch').value.toLowerCase();
+            let filtered = Store.customers;
+            if (search) filtered = filtered.filter(c => c.name.toLowerCase().includes(search) || (c.phone || '').includes(
+                search));
+            if (filtered.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="4" class="text-muted text-center">Tidak ada pelanggan</td></tr>`;
+                return;
+            }
+            let html = '';
+            filtered.forEach(c => {
+                html += `
+                    <tr>
+                        <td><strong>${c.name}</strong></td>
+                        <td>${c.phone || '-'}</td>
+                        <td>${c.email || '-'}</td>
+                        <td>
+                            <div class="actions">
+                                <button class="btn btn-primary btn-sm customer-edit" data-id="${c.id}"><i class="fas fa-edit"></i></button>
+                                <button class="btn btn-danger btn-sm customer-delete" data-id="${c.id}"><i class="fas fa-trash"></i></button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            });
+            tbody.innerHTML = html;
+            tbody.querySelectorAll('.customer-edit').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const id = btn.dataset.id;
+                    const c = Store.getCustomer(id);
+                    if (c) {
+                        editCustomerId = id;
+                        $('#custName').value = c.name || '';
+                        $('#custPhone').value = c.phone || '';
+                        $('#custEmail').value = c.email || '';
+                        $('#custAddress').value = c.address || '';
+                        $('#customerFormTitle').textContent = 'Edit Pelanggan';
+                        $('#customerSaveBtn').innerHTML = '<i class="fas fa-save"></i> Update';
+                        $('#custEditId').value = id;
+                    }
+                });
+            });
+            tbody.querySelectorAll('.customer-delete').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const id = btn.dataset.id;
+                    if (confirm('Hapus pelanggan ini?')) {
+                        Store.deleteCustomer(id);
+                        renderCustomerTable();
+                        populateCustomerDropdowns();
+                        updateStats();
+                        showToast('Pelanggan dihapus', 'success');
+                    }
+                });
+            });
+        }
+
+        $('#customerSearch').addEventListener('input', renderCustomerTable);
+
+        $('#customerShowAdd').addEventListener('click', () => {
+            editCustomerId = null;
+            $('#custName').value = '';
+            $('#custPhone').value = '';
+            $('#custEmail').value = '';
+            $('#custAddress').value = '';
+            $('#customerFormTitle').textContent = 'Tambah Pelanggan';
+            $('#customerSaveBtn').innerHTML = '<i class="fas fa-save"></i> Simpan';
+            $('#custEditId').value = '';
+        });
+
+        $('#customerCancelBtn').addEventListener('click', () => {
+            editCustomerId = null;
+            $('#custName').value = '';
+            $('#custPhone').value = '';
+            $('#custEmail').value = '';
+            $('#custAddress').value = '';
+            $('#customerFormTitle').textContent = 'Tambah Pelanggan';
+            $('#customerSaveBtn').innerHTML = '<i class="fas fa-save"></i> Simpan';
+            $('#custEditId').value = '';
+        });
+
+        $('#customerSaveBtn').addEventListener('click', () => {
+            const name = $('#custName').value.trim();
+            const phone = $('#custPhone').value.trim();
+            const email = $('#custEmail').value.trim();
+            const address = $('#custAddress').value.trim();
+            if (!name) { showToast('Nama pelanggan wajib diisi', 'error'); return; }
+            const editId = $('#custEditId').value;
+            if (editId) {
+                Store.updateCustomer(editId, { name, phone, email, address });
+                showToast('Pelanggan diperbarui!', 'success');
+            } else {
+                Store.addCustomer({ name, phone, email, address });
+                showToast('Pelanggan ditambahkan!', 'success');
+                Store.addActivity(`Pelanggan baru: ${name}`);
+            }
+            renderCustomerTable();
+            populateCustomerDropdowns();
+            updateStats();
+            $('#customerFormTitle').textContent = 'Tambah Pelanggan';
+            $('#customerSaveBtn').innerHTML = '<i class="fas fa-save"></i> Simpan';
+            $('#custEditId').value = '';
+            $('#custName').value = '';
+            $('#custPhone').value = '';
+            $('#custEmail').value = '';
+            $('#custAddress').value = '';
+        });
+
+        // ============================================================
+        //  STOCK
+        // ============================================================
+        function renderStockTable() {
+            const tbody = $('#stockTableBody');
+            if (Store.products.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="4" class="text-muted text-center">Belum ada produk</td></tr>`;
+                return;
+            }
+            let html = '';
+            Store.products.forEach(p => {
+                const status = p.stock > 20 ? 'available' : p.stock > 0 ? 'low' : 'empty';
+                const label = p.stock > 20 ? 'Tersedia' : p.stock > 0 ? 'Menipis' : 'Habis';
+                html += `
+                    <tr>
+                        <td><strong>${p.name}</strong></td>
+                        <td><span class="stock-badge ${status}">${p.stock} ${label}</span></td>
+                        <td>Rp ${p.price.toLocaleString()}</td>
+                        <td>
+                            <button class="btn btn-danger btn-sm stock-delete" data-id="${p.id}"><i class="fas fa-trash"></i></button>
+                        </td>
+                    </tr>
+                `;
+            });
+            tbody.innerHTML = html;
+            tbody.querySelectorAll('.stock-delete').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const id = btn.dataset.id;
+                    if (confirm('Hapus produk ini?')) {
+                        Store.deleteProduct(id);
+                        renderStockTable();
+                        showToast('Produk dihapus', 'success');
+                    }
+                });
+            });
+        }
+
+        $('#stockAddBtn').addEventListener('click', () => {
+            const name = $('#stockName').value.trim();
+            const qty = parseInt($('#stockQty').value) || 0;
+            const price = parseFloat($('#stockPrice').value) || 0;
+            if (!name || qty < 0 || price <= 0) {
+                showToast('Isi nama, stok, dan harga yang valid', 'error');
+                return;
+            }
+            Store.addProduct({ name, stock: qty, price });
+            renderStockTable();
+            showToast(`Produk ${name} ditambahkan`, 'success');
+            Store.addActivity(`Produk baru: ${name} (stok ${qty})`);
+            $('#stockName').value = '';
+            $('#stockQty').value = '50';
+            $('#stockPrice').value = '15000';
+        });
+
+        // ============================================================
+        //  REPORTS
+        // ============================================================
+        function updateReports() {
+            const totalRevenue = Store.invoices.reduce((sum, inv) => sum + inv.total, 0);
+            const estimatedCost = totalRevenue * 0.6;
+            const profit = totalRevenue - estimatedCost;
+            const margin = totalRevenue > 0 ? (profit / totalRevenue) * 100 : 0;
+            $('#reportRevenue').textContent = `Rp ${totalRevenue.toLocaleString()}`;
+            $('#reportCost').textContent = `Rp ${estimatedCost.toLocaleString()}`;
+            $('#reportProfit').textContent = `Rp ${profit.toLocaleString()}`;
+            $('#reportMargin').textContent = `${margin.toFixed(1)}%`;
+            const tbody = $('#reportTransactions');
+            if (Store.invoices.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="3" class="text-muted text-center">Belum ada transaksi</td></tr>`;
+            } else {
+                let html = '';
+                Store.invoices.slice().reverse().forEach(inv => {
+                    const date = new Date(inv.date);
+                    const dateStr = date.toLocaleDateString('id-ID');
+                    html +=
+                        `<tr><td>${inv.number}</td><td>Rp ${inv.total.toLocaleString()}</td><td>${dateStr}</td></tr>`;
+                });
+                tbody.innerHTML = html;
+            }
+        }
+
+        $('#reportExportExcel').addEventListener('click', () => {
+            try {
+                if (typeof XLSX === 'undefined') { showToast('Library Excel tidak tersedia', 'error'); return; }
+                const data = Store.invoices.map(inv => ({
+                    'Nomor Invoice': inv.number,
+                    'Pelanggan': inv.customer,
+                    'Tanggal': inv.date,
+                    'Total': inv.total,
+                    'Catatan': inv.note || ''
+                }));
+                if (data.length === 0) { showToast('Tidak ada data untuk diekspor', 'error'); return; }
+                const wb = XLSX.utils.book_new();
+                const ws = XLSX.utils.json_to_sheet(data);
+                XLSX.utils.book_append_sheet(wb, ws, 'Invoice');
+                XLSX.writeFile(wb, `Laporan_${new Date().toISOString().split('T')[0]}.xlsx`);
+                showToast('Laporan berhasil diekspor ke Excel', 'success');
+            } catch (e) {
+                showToast('Gagal ekspor Excel', 'error');
+                console.error(e);
+            }
+        });
+
+        // ============================================================
+        //  SETTINGS
+        // ============================================================
+        function loadSettings() {
+            const s = Store.settings;
+            $('#settingBusinessName').value = s.businessName || '';
+            $('#settingAddress').value = s.address || '';
+            $('#settingPhone').value = s.phone || '';
+            $('#settingEmail').value = s.email || '';
+            $('#settingCurrency').value = s.currency || 'Rp';
+            $('#settingTax').value = s.tax || 11;
+            $('#settingDarkMode').value = s.darkMode || 'on';
+            $('#settingAccentColor').value = s.accentColor || '#6c8cff';
+            $('#settingWeatherKey').value = s.weatherKey || '';
+            document.documentElement.style.setProperty('--accent', s.accentColor || '#6c8cff');
+            document.documentElement.style.setProperty('--accent-glow', s.accentColor ? `${s.accentColor}40` :
+                'rgba(108,140,255,0.25)');
+            // Theme
+            const toggle = $('#toggleTheme');
+            if (s.darkMode === 'off') {
+                document.documentElement.style.setProperty('--bg-primary', '#f4f6fc');
+                document.documentElement.style.setProperty('--bg-secondary', '#e8ecf5');
+                document.documentElement.style.setProperty('--bg-card', '#ffffff');
+                document.documentElement.style.setProperty('--bg-card-hover', '#f0f3fc');
+                document.documentElement.style.setProperty('--bg-input', '#eef1f8');
+                document.documentElement.style.setProperty('--border-color', '#d0d8e8');
+                document.documentElement.style.setProperty('--text-primary', '#0b0d15');
+                document.documentElement.style.setProperty('--text-secondary', '#3a4a6a');
+                document.documentElement.style.setProperty('--text-muted', '#7a8aaa');
+                document.documentElement.style.setProperty('--shadow', '0 12px 48px rgba(0,0,0,0.08)');
+                if (toggle) toggle.innerHTML = '<i class="fas fa-sun"></i><span>Tema</span>';
+            } else {
+                document.documentElement.style.setProperty('--bg-primary', '#0b0d15');
+                document.documentElement.style.setProperty('--bg-secondary', '#131722');
+                document.documentElement.style.setProperty('--bg-card', '#1a1f2e');
+                document.documentElement.style.setProperty('--bg-card-hover', '#222a3d');
+                document.documentElement.style.setProperty('--bg-input', '#0f1320');
+                document.documentElement.style.setProperty('--border-color', '#2a3349');
+                document.documentElement.style.setProperty('--text-primary', '#e8edf5');
+                document.documentElement.style.setProperty('--text-secondary', '#a0b0c8');
+                document.documentElement.style.setProperty('--text-muted', '#5e6f8a');
+                document.documentElement.style.setProperty('--shadow', '0 12px 48px rgba(0,0,0,0.6)');
+                if (toggle) toggle.innerHTML = '<i class="fas fa-moon"></i><span>Tema</span>';
+            }
+        }
+
+        $('#settingsSaveBtn').addEventListener('click', () => {
+            Store.settings.businessName = $('#settingBusinessName').value.trim() || 'Toko Percetakan';
+            Store.settings.address = $('#settingAddress').value.trim() || '';
+            Store.settings.phone = $('#settingPhone').value.trim() || '';
+            Store.settings.email = $('#settingEmail').value.trim() || '';
+            Store.settings.currency = $('#settingCurrency').value || 'Rp';
+            Store.settings.tax = parseFloat($('#settingTax').value) || 11;
+            Store.settings.darkMode = $('#settingDarkMode').value || 'on';
+            Store.settings.accentColor = $('#settingAccentColor').value || '#6c8cff';
+            Store.settings.weatherKey = $('#settingWeatherKey').value.trim() || '';
+            document.documentElement.style.setProperty('--accent', Store.settings.accentColor);
+            document.documentElement.style.setProperty('--accent-glow', Store.settings.accentColor + '40');
+            $('#businessNameDisplay').textContent = Store.settings.businessName;
+            Store.save();
+            showToast('Pengaturan disimpan!', 'success');
+            loadSettings();
+            if (Store.settings.weatherKey) fetchWeather();
+        });
+
+        // Toggle tema dari sidebar
+        $('#toggleTheme').addEventListener('click', (e) => {
+            e.preventDefault();
+            const current = Store.settings.darkMode;
+            const next = current === 'on' ? 'off' : 'on';
+            Store.settings.darkMode = next;
+            Store.save();
+            loadSettings();
+            showToast(`Mode ${next === 'on' ? 'gelap' : 'terang'}`, 'info');
+        });
+
+        // ============================================================
+        //  IMPORT / EXPORT / RESET
+        // ============================================================
+        $('#settingsExportBtn').addEventListener('click', () => {
+            const data = {
+                customers: Store.customers,
+                invoices: Store.invoices,
+                products: Store.products,
+                settings: Store.settings,
+                revenueData: Store.revenueData,
+                categoryData: Store.categoryData,
+                orderCount: Store.orderCount,
+                marginPercent: Store.marginPercent,
+                recentActivities: Store.recentActivities,
+                exportedAt: new Date().toISOString()
+            };
+            const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `printdash_backup_${new Date().toISOString().split('T')[0]}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('Data berhasil diekspor!', 'success');
+        });
+
+        $('#settingsImportBtn').addEventListener('click', () => $('#settingsImportFile').click());
+
+        $('#settingsImportFile').addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                try {
+                    const data = JSON.parse(ev.target.result);
+                    if (data.customers) Store.customers = data.customers;
+                    if (data.invoices) Store.invoices = data.invoices;
+                    if (data.products) Store.products = data.products;
+                    if (data.settings) Store.settings = data.settings;
+                    if (data.revenueData) Store.revenueData = data.revenueData;
+                    if (data.categoryData) Store.categoryData = data.categoryData;
+                    if (data.orderCount !== undefined) Store.orderCount = data.orderCount;
+                    if (data.marginPercent !== undefined) Store.marginPercent = data.marginPercent;
+                    if (data.recentActivities) Store.recentActivities = data.recentActivities;
+                    Store.save();
+                    showToast('Data berhasil direstore!', 'success');
+                    loadSettings();
+                    renderCustomerTable();
+                    populateCustomerDropdowns();
+                    renderStockTable();
+                    updateReports();
+                    updateStats();
+                    if (window.revenueChartInstance) {
+                        window.revenueChartInstance.data.datasets[0].data = Store.revenueData;
+                        window.revenueChartInstance.update();
+                    }
+                    if (window.categoryChartInstance) {
+                        window.categoryChartInstance.data.datasets[0].data = Store.categoryData;
+                        window.categoryChartInstance.update();
+                    }
+                } catch (err) {
+                    showToast('File tidak valid', 'error');
+                }
+            };
+            reader.readAsText(file);
+            e.target.value = '';
+        });
+
+        $('#settingsResetBtn').addEventListener('click', () => {
+            if (!confirm('Reset semua data ke default?')) return;
+            Store.customers = [];
+            Store.invoices = [];
+            Store.products = [];
+            Store.settings = {
+                businessName: 'Toko Percetakan',
+                address: 'Jl. Contoh No. 123, Kota',
+                phone: '08123456789',
+                email: 'info@percetakan.com',
+                currency: 'Rp',
+                tax: 11,
+                darkMode: 'on',
+                accentColor: '#6c8cff',
+                weatherKey: ''
+            };
+            Store.revenueData = [120000, 95000, 150000, 180000, 130000, 210000, 165000];
+            Store.categoryData = [40, 25, 20, 15];
+            Store.orderCount = 0;
+            Store.marginPercent = 32;
+            Store.recentActivities = [];
+            Store.save();
+            loadSettings();
+            renderCustomerTable();
+            populateCustomerDropdowns();
+            renderStockTable();
+            updateReports();
+            updateStats();
+            if (window.revenueChartInstance) {
+                window.revenueChartInstance.data.datasets[0].data = Store.revenueData;
+                window.revenueChartInstance.update();
+            }
+            if (window.categoryChartInstance) {
+                window.categoryChartInstance.data.datasets[0].data = Store.categoryData;
+                window.categoryChartInstance.update();
+            }
+            showToast('Data direset ke default', 'success');
+        });
+
+        // ============================================================
+        //  INIT APP
+        // ============================================================
+        function initApp() {
+            try {
+                loadSettings();
+                renderCustomerTable();
+                populateCustomerDropdowns();
+                renderStockTable();
+                updateReports();
+                updateStats();
+                initCharts();
+                const nextInv = Store.generateInvoiceNumber();
+                $('#invNumber').value = nextInv;
+                updateInvoicePreview();
+                if ('Notification' in window && Notification.permission === 'default') {
+                    Notification.requestPermission();
+                }
+                if (Store.settings.weatherKey) fetchWeather();
+                Store.addActivity('Aplikasi dimulai');
+                updateStats();
+            } catch (e) {
+                console.error('Error initApp:', e);
+                showToast('Terjadi error saat inisialisasi, cek console', 'error');
+            }
+        }
+
+        // ============================================================
+        //  CHECK AUTH
+        // ============================================================
+        checkAuth();
+
+        // ============================================================
+        //  RESIZE CHARTS
+        // ============================================================
+        let resizeTimer;
+        window.addEventListener('resize', () => {
+            clearTimeout(resizeTimer);
+            resizeTimer = setTimeout(() => {
+                if (window.revenueChartInstance) window.revenueChartInstance.resize();
+                if (window.categoryChartInstance) window.categoryChartInstance.resize();
+            }, 200);
+        });
+
+        console.log('🚀 PrintDash Pro siap digunakan!');
+        console.log('📋 Shortcut: Ctrl+1..8 untuk navigasi cepat');
+        console.log('🔐 Login default: admin / admin');
+    </script>
+</body>
+</html>
